@@ -34,20 +34,17 @@ def count_rows(path: Path) -> int:
         return sum(1 for _ in f) - 1  # minus header
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="data/raw", type=Path)
-    args = ap.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
+def export(out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
 
     src = Path(kagglehub.dataset_download(DATASET))
     for f in sorted(src.glob("*.csv")):
         table = RENAMES.get(f.stem, f.stem)
-        shutil.copyfile(f, args.out / f"{table}.csv")
+        shutil.copyfile(f, out / f"{table}.csv")
 
     bad = []
     for table, expected in EXPECTED_ROWS.items():
-        path = args.out / f"{table}.csv"
+        path = out / f"{table}.csv"
         if not path.exists():
             bad.append(f"{table}: missing")
             continue
@@ -57,6 +54,12 @@ def main() -> None:
             bad.append(f"{table}: {n} rows, expected {expected}")
     if bad:
         raise SystemExit("row count check failed:\n" + "\n".join(bad))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="data/raw", type=Path)
+    export(ap.parse_args().out)
 
 
 if __name__ == "__main__":
