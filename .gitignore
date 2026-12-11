@@ -24,3 +24,6 @@ data/raw/
 
 # Planning docs (kept local, not published)
 docs/adr/
+
+# Local issue tracker (kept local, not published)
+.scratch/
