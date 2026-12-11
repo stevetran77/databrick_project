@@ -1,0 +1,21 @@
+name: berka
+version: "0.1.0"
+profile: berka
+config-version: 2
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  berka:
+    staging:
+      +schema: silver
+      +materialized: view
+    intermediate:
+      +schema: silver
+      +materialized: ephemeral
+    marts:
+      +schema: gold
+      +materialized: table

@@ -1,0 +1,29 @@
+bundle:
+  name: berka_banking_lakehouse
+
+include:
+  - resources/*.yml
+
+variables:
+  warehouse_id:
+    description: SQL warehouse used by dbt tasks
+    default: cdbe0c19e8b5ae68
+  catalog:
+    description: Unity Catalog catalog for this environment
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-a0910d93-a370.cloud.databricks.com
+    variables:
+      catalog: fintech_dev
+
+  prod:
+    mode: production
+    workspace:
+      host: https://dbc-a0910d93-a370.cloud.databricks.com
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: fintech_prod

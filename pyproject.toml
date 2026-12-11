@@ -1,0 +1,9 @@
+[project]
+name = "berka-banking-lakehouse"
+version = "0.1.0"
+description = "Retail-banking lakehouse on Databricks + dbt, built on the Berka (PKDD'99) dataset"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "dbt-core~=1.11.0",
+    "dbt-databricks~=1.13.0",
+]

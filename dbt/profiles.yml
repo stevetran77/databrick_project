@@ -1,0 +1,13 @@
+# Local development profile. No secrets: auth uses OAuth (browser login).
+# Workflows dbt tasks ignore this file and use a generated profile.
+berka:
+  target: dev
+  outputs:
+    dev:
+      type: databricks
+      host: "{{ env_var('DATABRICKS_HOST', 'dbc-a0910d93-a370.cloud.databricks.com') }}"
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH', '/sql/1.0/warehouses/cdbe0c19e8b5ae68') }}"
+      auth_type: oauth
+      catalog: fintech_dev
+      schema: silver
+      threads: 4

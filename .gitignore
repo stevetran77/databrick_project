@@ -1,0 +1,26 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+.user.yml
+
+# Databricks
+.databricks/
+.databrickscfg
+
+# Local data
+data/raw/
+
+# Secrets
+.env
+*.env
+
+.DS_Store
+
+# Planning docs (kept local, not published)
+docs/adr/
