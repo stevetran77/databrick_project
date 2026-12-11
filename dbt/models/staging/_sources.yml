@@ -1,0 +1,42 @@
+version: 2
+
+# Bronze is loaded outside dbt (scripts/ingest_bronze.py, ADR 0001).
+# No `database:` set: sources resolve in the target catalog (fintech_dev / fintech_prod).
+# All bronze columns are raw STRINGs.
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: account
+        columns:
+          - name: account_id
+            data_tests: [not_null, unique]
+      - name: client
+        columns:
+          - name: client_id
+            data_tests: [not_null, unique]
+      - name: disposition
+        columns:
+          - name: disp_id
+            data_tests: [not_null, unique]
+      - name: district
+        columns:
+          - name: A1
+            description: district id
+            data_tests: [not_null, unique]
+      - name: loan
+        columns:
+          - name: loan_id
+            data_tests: [not_null, unique]
+      - name: order
+        columns:
+          - name: order_id
+            data_tests: [not_null, unique]
+      - name: trans
+        columns:
+          - name: trans_id
+            data_tests: [not_null, unique]
+      - name: card
+        columns:
+          - name: card_id
+            data_tests: [not_null, unique]
