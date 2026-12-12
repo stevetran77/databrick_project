@@ -5,9 +5,13 @@ on:
   push:
     branches: [main]
 
+env:
+  DBT_TARGET: ci
+
 jobs:
   static:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -30,6 +34,7 @@ jobs:
     if: ${{ vars.DATABRICKS_HOST != '' }}
     needs: static
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

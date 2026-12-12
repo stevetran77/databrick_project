@@ -1,7 +1,8 @@
 # Local development profile. No secrets: auth uses OAuth (browser login).
 # Workflows dbt tasks ignore this file and use a generated profile.
 berka:
-  target: dev
+  # CI sets DBT_TARGET=ci so every dbt-based tool (dbt, sqlfluff) uses token-free OAuth M2M.
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
   outputs:
     dev:
       type: databricks
