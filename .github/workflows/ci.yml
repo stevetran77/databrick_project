@@ -17,15 +17,16 @@ jobs:
         env: &dbt_env
           DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
           DATABRICKS_HTTP_PATH: ${{ vars.DATABRICKS_HTTP_PATH }}
-          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
       - run: uv run dbt parse --project-dir dbt --profiles-dir dbt --target ci
         env: *dbt_env
       - run: uv run sqlfluff lint dbt/models dbt/tests
         env: *dbt_env
 
   build:
-    # Needs a Databricks token with access to fintech_dev. Skipped until
-    # DATABRICKS_TOKEN is configured as a repository secret.
+    # Needs a service principal with access to fintech_dev. Skipped until
+    # DATABRICKS_HOST is configured as a repository variable.
     if: ${{ vars.DATABRICKS_HOST != '' }}
     needs: static
     runs-on: ubuntu-latest
@@ -38,4 +39,5 @@ jobs:
         env:
           DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
           DATABRICKS_HTTP_PATH: ${{ vars.DATABRICKS_HTTP_PATH }}
-          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
