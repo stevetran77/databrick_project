@@ -1,4 +1,4 @@
-# Berka Banking Lakehouse
+# End-to-End Data Engineer Project
 
 A retail-banking lakehouse on **Databricks + dbt**, built on the Berka (PKDD'99) dataset: who holds accounts, how money moves, and which loans go bad.
 
