@@ -1,7 +1,9 @@
 -- One row per Loan, enriched with its owning Customer (Owner disposition only).
 -- Age is measured at the loan date, never current_date() (ADR 0002).
 with owner as (
-    select account_id, client_id
+    select
+        account_id,
+        client_id
     from {{ ref('stg_berka__disposition') }}
     where disposition_role = 'owner'
 )

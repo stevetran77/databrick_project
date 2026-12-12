@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: scripts/check_conventions.sh
+      - run: uv run dbt deps --project-dir dbt --profiles-dir dbt
+        env: &dbt_env
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+          DATABRICKS_HTTP_PATH: ${{ vars.DATABRICKS_HTTP_PATH }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+      - run: uv run dbt parse --project-dir dbt --profiles-dir dbt --target ci
+        env: *dbt_env
+      - run: uv run sqlfluff lint dbt/models dbt/tests
+        env: *dbt_env
+
+  build:
+    # Needs a Databricks token with access to fintech_dev. Skipped until
+    # DATABRICKS_TOKEN is configured as a repository secret.
+    if: ${{ vars.DATABRICKS_HOST != '' }}
+    needs: static
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run dbt deps --project-dir dbt --profiles-dir dbt
+      - run: uv run dbt build --project-dir dbt --profiles-dir dbt --target ci
+        env:
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+          DATABRICKS_HTTP_PATH: ${{ vars.DATABRICKS_HTTP_PATH }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
