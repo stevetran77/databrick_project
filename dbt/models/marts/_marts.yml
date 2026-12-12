@@ -23,6 +23,27 @@ models:
       - name: client_gender
         data_tests: [{accepted_values: {arguments: {values: ['male', 'female']}}}]
 
+  - name: fct_account_balance_monthly
+    description: >
+      Dense monthly balance: one row per Account per month from its open month through the last data
+      month (1998-12). Months without a Transaction carry the previous month-end balance forward.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [account_id, month_start]}
+    columns:
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_berka__account'), field: account_id}}
+      - name: month_start
+        description: First day of the month.
+        data_tests: [not_null]
+      - name: month_end_balance
+        description: Balance at the end of the month, carried forward when the month has no Transaction.
+        data_tests: [not_null]
+      - name: is_carried_forward
+        data_tests: [not_null]
+
 unit_tests:
   - name: fct_loan_bad_loan_flags
     model: fct_loan
@@ -53,3 +74,28 @@ unit_tests:
         - {loan_id: 2, client_id: 10, is_bad_loan: true, is_good_loan: false, is_finished_loan: true, client_age_at_loan: 35, client_gender: female}
         - {loan_id: 3, client_id: 10, is_bad_loan: false, is_good_loan: true, is_finished_loan: false, client_age_at_loan: 35, client_gender: female}
         - {loan_id: 4, client_id: 10, is_bad_loan: true, is_good_loan: false, is_finished_loan: false, client_age_at_loan: 35, client_gender: female}
+  - name: fct_account_balance_monthly_fills_gaps_and_starts_at_open_month
+    description: >
+      Account 1 opens mid-February and has no Transaction in March or May: those months carry the
+      last balance forward. Account 2 opens in April: no rows before its open month.
+    model: fct_account_balance_monthly
+    overrides:
+      vars: {last_data_month: "1996-05-01"}
+    given:
+      - input: ref('stg_berka__account')
+        rows:
+          - {account_id: 1, opened_date: 1996-02-10}
+          - {account_id: 2, opened_date: 1996-04-20}
+      - input: ref('int_account_month_end_balance')
+        rows:
+          - {account_id: 1, month_start: 1996-02-01, month_end_balance: 100.00}
+          - {account_id: 1, month_start: 1996-04-01, month_end_balance: 250.00}
+          - {account_id: 2, month_start: 1996-04-01, month_end_balance: 50.00}
+    expect:
+      rows:
+        - {account_id: 1, month_start: 1996-02-01, month_end_balance: 100.00, is_carried_forward: false}
+        - {account_id: 1, month_start: 1996-03-01, month_end_balance: 100.00, is_carried_forward: true}
+        - {account_id: 1, month_start: 1996-04-01, month_end_balance: 250.00, is_carried_forward: false}
+        - {account_id: 1, month_start: 1996-05-01, month_end_balance: 250.00, is_carried_forward: true}
+        - {account_id: 2, month_start: 1996-04-01, month_end_balance: 50.00, is_carried_forward: false}
+        - {account_id: 2, month_start: 1996-05-01, month_end_balance: 50.00, is_carried_forward: true}

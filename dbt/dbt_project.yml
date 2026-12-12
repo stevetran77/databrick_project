@@ -6,6 +6,10 @@ config-version: 2
 model-paths: ["models"]
 macro-paths: ["macros"]
 test-paths: ["tests"]
+vars:
+  # Last month of Berka data (ADR 0002): fixed, never the wall clock.
+  last_data_month: "1998-12-01"
+
 clean-targets: ["target", "dbt_packages"]
 
 models:

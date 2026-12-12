@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: int_account_month_end_balance
+    description: >
+      Month-end balance per Account for months with at least one Transaction. The balance is the one
+      reported after the last Transaction of the last active day, found by walking the balance chain.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [account_id, month_start]}
+    columns:
+      - name: month_end_balance
+        data_tests: [not_null]
+
+unit_tests:
+  - name: int_month_end_uses_balance_chain_not_transaction_id
+    description: >
+      Three Transactions on the last active day. transaction_id is not chronological: the chain
+      19906.20 -> 19036.20 -> 19021.60 ends at id 1, although id 3 is highest.
+    model: int_account_month_end_balance
+    given:
+      - input: ref('stg_berka__transaction')
+        rows:
+          - {account_id: 1, transaction_id: 9, transaction_date: 1995-11-05, transaction_type: credit, amount: 10.00, balance_after: 19821.00}
+          - {account_id: 1, transaction_id: 3, transaction_date: 1995-11-30, transaction_type: credit, amount: 85.20, balance_after: 19906.20}
+          - {account_id: 1, transaction_id: 2, transaction_date: 1995-11-30, transaction_type: debit, amount: 870.00, balance_after: 19036.20}
+          - {account_id: 1, transaction_id: 1, transaction_date: 1995-11-30, transaction_type: debit, amount: 14.60, balance_after: 19021.60}
+          - {account_id: 1, transaction_id: 4, transaction_date: 1995-12-02, transaction_type: credit, amount: 5.00, balance_after: 19026.60}
+    expect:
+      rows:
+        - {account_id: 1, month_start: 1995-11-01, month_end_balance: 19021.60}
+        - {account_id: 1, month_start: 1995-12-01, month_end_balance: 19026.60}
+  - name: int_month_end_handles_zero_amount_transaction
+    description: A zero-amount Transaction has balance_before equal to its own balance_after, and still ends the day.
+    model: int_account_month_end_balance
+    given:
+      - input: ref('stg_berka__transaction')
+        rows:
+          - {account_id: 1, transaction_id: 5, transaction_date: 1996-01-31, transaction_type: credit, amount: 100.00, balance_after: 600.00}
+          - {account_id: 1, transaction_id: 4, transaction_date: 1996-01-31, transaction_type: debit, amount: 0.00, balance_after: 600.00}
+    expect:
+      rows:
+        - {account_id: 1, month_start: 1996-01-01, month_end_balance: 600.00}

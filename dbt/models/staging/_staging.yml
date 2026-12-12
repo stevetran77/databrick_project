@@ -60,6 +60,24 @@ models:
     columns:
       - name: district_id
         data_tests: [not_null, unique]
+  - name: stg_berka__transaction
+    description: Transactions (Credit or Debit) with English type, operation and payment purpose. Originals kept as `_raw`.
+    columns:
+      - name: transaction_id
+        data_tests: [not_null, unique]
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_berka__account'), field: account_id}}
+      - name: transaction_date
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: "'1993-01-01'", max_value: "'1998-12-31'"}
+      - name: transaction_type
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['credit', 'debit']}}}]
+      - name: amount
+        data_tests: [not_null]
 
 unit_tests:
   - name: stg_client_decodes_male_birth_number
@@ -115,3 +133,16 @@ unit_tests:
     expect:
       rows:
         - {account_id: 1, opened_date: 1996-12-31, statement_frequency: monthly}
+  - name: stg_transaction_translates_codes
+    model: stg_berka__transaction
+    given:
+      - input: source('bronze', 'trans')
+        rows:
+          - {trans_id: '1', account_id: '9', date: '930101', type: 'PRIJEM', operation: 'VKLAD', amount: '700.00', balance: '700.00', k_symbol: '', bank: '', account: ''}
+          - {trans_id: '2', account_id: '9', date: '931231', type: 'VYBER', operation: 'VYBER KARTOU', amount: '50.00', balance: '650.00', k_symbol: ' ', bank: 'AB', account: '123'}
+          - {trans_id: '3', account_id: '9', date: '980615', type: 'VYDAJ', operation: 'PREVOD NA UCET', amount: '10.50', balance: '639.50', k_symbol: 'SANKC. UROK', bank: '', account: ''}
+    expect:
+      rows:
+        - {transaction_id: 1, transaction_date: 1993-01-01, transaction_type: credit, operation_type: cash_deposit, payment_purpose: null, partner_bank: null, partner_account: null}
+        - {transaction_id: 2, transaction_date: 1993-12-31, transaction_type: debit, operation_type: card_withdrawal, payment_purpose: null, partner_bank: AB, partner_account: '123'}
+        - {transaction_id: 3, transaction_date: 1998-06-15, transaction_type: debit, operation_type: outgoing_transfer, payment_purpose: penalty_interest, partner_bank: null, partner_account: null}
