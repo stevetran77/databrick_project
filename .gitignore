@@ -27,3 +27,6 @@ docs/adr/
 
 # Local issue tracker (kept local, not published)
 .scratch/
+
+# Interview prep notes (kept local, not published)
+docs/interview-questions*.md
