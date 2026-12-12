@@ -12,15 +12,12 @@ berka:
       catalog: fintech_dev
       schema: silver
       threads: 4
-    # CI: OAuth machine-to-machine (service principal), no browser. Used by .github/workflows/ci.yml.
+    # CI: `dbt parse` only. It reads project files and never connects, so no credentials are needed.
     ci:
       type: databricks
-      host: "{{ env_var('DATABRICKS_HOST', 'localhost') }}"
-      http_path: "{{ env_var('DATABRICKS_HTTP_PATH', '/sql/1.0/warehouses/none') }}"
-      auth_type: oauth
-      client_id: "{{ env_var('DATABRICKS_CLIENT_ID', 'unset') }}"
-      client_secret: "{{ env_var('DATABRICKS_CLIENT_SECRET', 'unset') }}"
-      oauth_scopes: [sql]
+      host: localhost
+      http_path: /sql/1.0/warehouses/none
+      token: unused
       catalog: fintech_dev
       schema: silver
       threads: 4

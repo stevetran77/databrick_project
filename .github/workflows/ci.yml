@@ -1,5 +1,9 @@
 name: ci
 
+# Credential-free checks only. `dbt build` runs locally and via the Databricks bundle (ticket 06).
+# sqlfluff (dbt templater) needs a warehouse connection to compile, so lint runs locally:
+#   uv run sqlfluff lint dbt/models dbt/tests
+
 on:
   pull_request:
   push:
@@ -18,31 +22,4 @@ jobs:
       - run: uv sync --locked
       - run: scripts/check_conventions.sh
       - run: uv run dbt deps --project-dir dbt --profiles-dir dbt
-        env: &dbt_env
-          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
-          DATABRICKS_HTTP_PATH: ${{ vars.DATABRICKS_HTTP_PATH }}
-          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
-          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
-      - run: uv run dbt parse --project-dir dbt --profiles-dir dbt --target ci
-        env: *dbt_env
-      - run: uv run sqlfluff lint dbt/models dbt/tests
-        env: *dbt_env
-
-  build:
-    # Needs a service principal with access to fintech_dev. Skipped until
-    # DATABRICKS_HOST is configured as a repository variable.
-    if: ${{ vars.DATABRICKS_HOST != '' }}
-    needs: static
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync --locked
-      - run: uv run dbt deps --project-dir dbt --profiles-dir dbt
-      - run: uv run dbt build --project-dir dbt --profiles-dir dbt --target ci
-        env:
-          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
-          DATABRICKS_HTTP_PATH: ${{ vars.DATABRICKS_HTTP_PATH }}
-          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
-          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      - run: uv run dbt parse --project-dir dbt --profiles-dir dbt
