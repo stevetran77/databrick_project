@@ -9,6 +9,8 @@ test-paths: ["tests"]
 vars:
   # Last month of Berka data (ADR 0002): fixed, never the wall clock.
   last_data_month: "1998-12-01"
+  # fct_transaction re-reads this many days before its newest loaded date, to pick up late rows.
+  transaction_lookback_days: 7
 
 clean-targets: ["target", "dbt_packages"]
 

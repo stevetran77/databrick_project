@@ -44,6 +44,27 @@ models:
       - name: is_carried_forward
         data_tests: [not_null]
 
+  - name: fct_transaction
+    description: >
+      One row per Transaction (Credit or Debit). Incremental: new rows are merged on `transaction_id`,
+      so repeated builds never duplicate. `signed_amount` is positive for a Credit, negative for a Debit.
+    columns:
+      - name: transaction_id
+        data_tests: [not_null, unique]
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_berka__account'), field: account_id}}
+      - name: transaction_date
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: "'1993-01-01'", max_value: "'1998-12-31'"}
+      - name: transaction_type
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['credit', 'debit']}}}]
+      - name: signed_amount
+        data_tests: [not_null]
+
 unit_tests:
   - name: fct_loan_bad_loan_flags
     model: fct_loan
@@ -99,3 +120,29 @@ unit_tests:
         - {account_id: 1, month_start: 1996-05-01, month_end_balance: 250.00, is_carried_forward: true}
         - {account_id: 2, month_start: 1996-04-01, month_end_balance: 50.00, is_carried_forward: false}
         - {account_id: 2, month_start: 1996-05-01, month_end_balance: 50.00, is_carried_forward: true}
+  - name: fct_transaction_incremental_run_reads_only_the_lookback_window
+    description: >
+      Newest loaded date is 1996-01-02 and the lookback is 1 day, so the run re-reads from 1996-01-01.
+      The older row (1995-12-01) is not touched; the late and new rows are returned for the merge.
+    model: fct_transaction
+    overrides:
+      macros:
+        is_incremental: true
+      vars: {transaction_lookback_days: 1}
+    given:
+      - input: ref('stg_berka__transaction')
+        rows:
+          - {transaction_id: 1, account_id: 1, transaction_date: 1995-12-01, transaction_type: credit, amount: 10.00, balance_after: 10.00}
+          - {transaction_id: 2, account_id: 1, transaction_date: 1996-01-01, transaction_type: debit, amount: 4.00, balance_after: 6.00}
+          - {transaction_id: 3, account_id: 1, transaction_date: 1996-01-10, transaction_type: credit, amount: 1.50, balance_after: 7.50}
+      # format: sql, so the test also runs on a fresh environment where the table does not exist yet
+      - input: this
+        format: sql
+        rows: |
+          select 1 as transaction_id, cast('1995-12-01' as date) as transaction_date
+          union all
+          select 2 as transaction_id, cast('1996-01-02' as date) as transaction_date
+    expect:
+      rows:
+        - {transaction_id: 2, signed_amount: -4.00}
+        - {transaction_id: 3, signed_amount: 1.50}

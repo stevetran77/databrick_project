@@ -78,6 +78,33 @@ models:
         data_tests: [not_null, {accepted_values: {arguments: {values: ['credit', 'debit']}}}]
       - name: amount
         data_tests: [not_null]
+  - name: stg_berka__card
+    description: Cards (junior, classic, gold) issued on a Disposition. Original type kept as `card_type_raw`.
+    columns:
+      - name: card_id
+        data_tests: [not_null, unique]
+      - name: disposition_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_berka__disposition'), field: disposition_id}}
+      - name: card_type
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['junior', 'classic', 'gold']}}}]
+      - name: issued_date
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: "'1993-01-01'", max_value: "'1998-12-31'"}
+  - name: stg_berka__permanent_order
+    description: Permanent Orders with English payment purpose. Original code kept as `k_symbol_raw`.
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_berka__account'), field: account_id}}
+      - name: amount
+        data_tests: [not_null]
 
 unit_tests:
   - name: stg_client_decodes_male_birth_number
@@ -146,3 +173,23 @@ unit_tests:
         - {transaction_id: 1, transaction_date: 1993-01-01, transaction_type: credit, operation_type: cash_deposit, payment_purpose: null, partner_bank: null, partner_account: null}
         - {transaction_id: 2, transaction_date: 1993-12-31, transaction_type: debit, operation_type: card_withdrawal, payment_purpose: null, partner_bank: AB, partner_account: '123'}
         - {transaction_id: 3, transaction_date: 1998-06-15, transaction_type: debit, operation_type: outgoing_transfer, payment_purpose: penalty_interest, partner_bank: null, partner_account: null}
+  - name: stg_card_parses_issued_timestamp
+    model: stg_berka__card
+    given:
+      - input: source('bronze', 'card')
+        rows:
+          - {card_id: '1', disp_id: '9', type: 'gold', issued: '931107 00:00:00'}
+    expect:
+      rows:
+        - {card_id: 1, disposition_id: 9, card_type_raw: gold, card_type: gold, issued_date: 1993-11-07}
+  - name: stg_permanent_order_translates_codes
+    model: stg_berka__permanent_order
+    given:
+      - input: source('bronze', 'order')
+        rows:
+          - {order_id: '1', account_id: '9', bank_to: 'AB', account_to: '123', amount: '2452.00', k_symbol: 'SIPO'}
+          - {order_id: '2', account_id: '9', bank_to: 'CD', account_to: '456', amount: '10.50', k_symbol: ' '}
+    expect:
+      rows:
+        - {order_id: 1, amount: 2452.00, k_symbol_raw: SIPO, payment_purpose: household_payment}
+        - {order_id: 2, amount: 10.50, k_symbol_raw: ' ', payment_purpose: null}
