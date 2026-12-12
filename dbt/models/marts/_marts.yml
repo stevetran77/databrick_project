@@ -9,11 +9,13 @@ models:
     columns:
       - name: loan_id
         data_tests: [not_null, unique]
+        description: Loan key.
       - name: client_id
         description: The Owner of the loan's Account.
         data_tests: [not_null]
       - name: is_bad_loan
         data_tests: [not_null]
+        description: 'Bad Loan: Loan Status B or D.'
       - name: client_age_at_loan
         description: Customer age in whole years at the loan date, never current_date().
         data_tests:
@@ -21,7 +23,30 @@ models:
           - dbt_utils.accepted_range:
               arguments: {min_value: 0, max_value: 100}
       - name: client_gender
-        data_tests: [{accepted_values: {arguments: {values: ['male', 'female']}}}]
+        data_tests: [accepted_values: {arguments: {values: ['male', 'female']}}]
+        description: Gender of the Customer.
+      - name: account_id
+        description: Account the Loan was granted to.
+      - name: loan_date
+        description: Date the Loan was granted.
+      - name: amount
+        description: Loan amount.
+      - name: duration_months
+        description: Contract length in months.
+      - name: monthly_payment
+        description: Monthly payment.
+      - name: loan_status_raw
+        description: 'Loan Status as in the source: A finished paid, B finished unpaid, C running on track, D running in debt.'
+      - name: loan_status
+        description: English label of the Loan Status.
+      - name: is_good_loan
+        description: 'Good Loan: Loan Status A or C.'
+      - name: is_finished_loan
+        description: 'Finished Loan: Loan Status A or B.'
+      - name: account_district_name
+        description: District of the Account's branch.
+      - name: account_region
+        description: Region of the Account's branch.
 
   - name: fct_account_balance_monthly
     description: >
@@ -35,6 +60,7 @@ models:
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('stg_berka__account'), field: account_id}}
+        description: Account key.
       - name: month_start
         description: First day of the month.
         data_tests: [not_null]
@@ -43,6 +69,7 @@ models:
         data_tests: [not_null]
       - name: is_carried_forward
         data_tests: [not_null]
+        description: True when the month had no Transaction and the previous balance was carried forward.
 
   - name: fct_transaction
     description: >
@@ -51,19 +78,36 @@ models:
     columns:
       - name: transaction_id
         data_tests: [not_null, unique]
+        description: Transaction key.
       - name: account_id
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('stg_berka__account'), field: account_id}}
+        description: Account the Transaction belongs to.
       - name: transaction_date
         data_tests:
           - not_null
           - dbt_utils.accepted_range:
               arguments: {min_value: "'1993-01-01'", max_value: "'1998-12-31'"}
+        description: Date of the Transaction.
       - name: transaction_type
-        data_tests: [not_null, {accepted_values: {arguments: {values: ['credit', 'debit']}}}]
+        data_tests: [not_null, accepted_values: {arguments: {values: ['credit', 'debit']}}]
+        description: Credit adds money to the Account; Debit takes it out.
       - name: signed_amount
         data_tests: [not_null]
+        description: Amount, positive for a Credit and negative for a Debit.
+      - name: operation_type
+        description: How the money moved (cash deposit, transfer, card withdrawal...).
+      - name: payment_purpose
+        description: Purpose of the payment, when given.
+      - name: amount
+        description: Absolute amount.
+      - name: balance_after
+        description: Account balance after the Transaction, as reported by the source.
+      - name: partner_bank
+        description: Partner bank of a transfer.
+      - name: partner_account
+        description: Partner account of a transfer.
 
   - name: client_360
     description: >
@@ -76,29 +120,44 @@ models:
           - not_null
           - unique
           - relationships: {arguments: {to: ref('stg_berka__client'), field: client_id}}
+        description: 'Customer key: a Client who is the Owner of at least one Account.'
       - name: gender
-        data_tests: [{accepted_values: {arguments: {values: ['male', 'female']}}}]
+        data_tests: [accepted_values: {arguments: {values: ['male', 'female']}}]
+        description: Gender decoded from birth_number.
       - name: age
         data_tests:
           - not_null
           - dbt_utils.accepted_range: {arguments: {min_value: 0, max_value: 110}}
+        description: Age in whole years at the fixed as-of date (ADR 0002), never the wall clock.
       - name: account_count
         data_tests:
           - not_null
           - dbt_utils.accepted_range: {arguments: {min_value: 1}}
+        description: Number of Accounts the Customer Owns.
       - name: card_count
         data_tests: [not_null]
+        description: Number of Cards issued on the Customer's Dispositions.
       - name: loan_count
         data_tests: [not_null]
+        description: Number of Loans on the Customer's Accounts.
       - name: has_bad_loan
         data_tests: [not_null]
+        description: True when any of the Customer's Loans is a Bad Loan (status B or D).
       - name: permanent_order_count
         data_tests: [not_null]
+        description: Number of Permanent Orders on the Customer's Accounts.
       - name: permanent_order_total_amount
         data_tests: [not_null]
+        description: Total amount of those Permanent Orders.
       - name: latest_balance
         description: Sum of the month-end balance of the owned Accounts in the last data month (1998-12).
         data_tests: [not_null]
+      - name: district_id
+        description: District where the Customer lives.
+      - name: district_name
+        description: Name of the Customer's District.
+      - name: region
+        description: Region of the Customer's District.
 
 unit_tests:
   - name: fct_loan_bad_loan_flags
@@ -223,5 +282,7 @@ unit_tests:
           - {account_id: 3, month_start: 1998-12-01, month_end_balance: 5.00}
     expect:
       rows:
-        - {client_id: 10, gender: female, age: 38, district_name: Praha, account_count: 2, card_count: 1, loan_count: 2, has_bad_loan: true, permanent_order_count: 2, permanent_order_total_amount: 150.50, latest_balance: 1200.00}
-        - {client_id: 12, gender: male, age: 59, district_name: Praha, account_count: 1, card_count: 0, loan_count: 0, has_bad_loan: false, permanent_order_count: 0, permanent_order_total_amount: 0, latest_balance: 5.00}
+        - {client_id: 10, gender: female, age: 38, district_name: Praha, account_count: 2, card_count: 1, loan_count: 2, has_bad_loan: true, permanent_order_count: 2, permanent_order_total_amount: 
+            150.50, latest_balance: 1200.00}
+        - {client_id: 12, gender: male, age: 59, district_name: Praha, account_count: 1, card_count: 0, loan_count: 0, has_bad_loan: false, permanent_order_count: 0, permanent_order_total_amount: 0, 
+            latest_balance: 5.00}

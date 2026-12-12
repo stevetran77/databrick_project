@@ -2,75 +2,97 @@
 
 A retail-banking lakehouse on **Databricks + dbt**, built on the Berka (PKDD'99) dataset: who holds accounts, how money moves, and which loans go bad.
 
-> **Status: work in progress.** Bronze ingestion and project scaffolding are done. Silver/gold dbt models, prod deployment and tests are still being built (see [Roadmap](#roadmap)).
+It takes about 1.06M raw transactions through a medallion pipeline (bronze, silver, gold) and ends in four analytics marts. dbt runs as a Databricks Workflows job, deployed with an Asset Bundle to separate `dev` and `prod` catalogs.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    K[Kaggle mirror<br/>Berka CSVs] -->|export_berka.py| R[data/raw<br/>8 CSV files]
+    R -->|ingest_bronze.py<br/>Databricks CLI| V[(UC Volume)]
+    V -->|read_files| B[bronze<br/>8 tables, all STRING]
+    B -->|dbt source| S[silver<br/>staging views]
+    S --> G[gold<br/>4 marts]
+    W[Databricks Workflows<br/>dbt task] -.runs.-> S
+    W -.runs.-> G
+    AB[Asset Bundle<br/>dev / prod] -.deploys.-> W
 ```
-Kaggle mirror ──► data/raw/*.csv ──► UC Volume ──► bronze (8 tables, all STRING)
-  export_berka.py                  ingest_bronze.py        │
-                                                           ▼  dbt source()
-                                           silver (staging views, typed + renamed)
-                                                           │
-                                                           ▼
-                                           gold (marts, tables)
 
-Orchestration: Databricks Workflows dbt task, defined in a Databricks Asset Bundle
-```
-
-| Layer | Schema | Built by | Notes |
+| Layer | Schema | Built by | What it holds |
 |---|---|---|---|
-| Bronze | `bronze` | `scripts/ingest_bronze.py` | Faithful copy of the CSVs. Every column is raw `STRING`, original `YYMMDD` dates, no casting. |
-| Silver | `silver` | dbt (`staging` views, `intermediate` ephemeral) | Typing, renaming, cleaning. |
-| Gold | `gold` | dbt (`marts` tables) | Business-facing facts and dimensions. |
+| Bronze | `bronze` | `scripts/ingest_bronze.py` | Faithful copy of the CSVs. Every column is a raw `STRING`, original `YYMMDD` dates, no casting. |
+| Silver | `silver` | dbt (staging views, one intermediate view) | Typed, renamed, Czech codes translated to English. Originals are kept in `_raw` columns. |
+| Gold | `gold` | dbt (tables) | Business-facing facts and a Customer mart. |
 
-Catalogs per environment: `fintech_dev` (dev), `fintech_prod` (prod).
+Environments are separate Unity Catalog catalogs with the same schema layout: `fintech_dev` and `fintech_prod`.
+
+## Gold marts
+
+| Mart | Grain | Notes |
+|---|---|---|
+| `fct_loan` | one row per Loan | Bad / Good / Finished Loan flags, Customer age at the loan date and gender. Default Rate = Bad Finished Loans / Finished Loans (13.25% on this dataset). |
+| `fct_account_balance_monthly` | one row per Account per month | Dense from the open month to 1998-12. Months without a Transaction carry the previous balance forward. |
+| `fct_transaction` | one row per Transaction | Incremental, merged on `transaction_id`. Repeated builds add no duplicates. |
+| `client_360` | one row per Customer | Accounts, Cards, Loans, Permanent Orders and latest balance per Customer. |
+
+Domain terms (Client, Customer, Disposition, Owner, Disponent, Bad Loan...) are defined in [GLOSSARY.md](GLOSSARY.md). Table relationships are in [docs/erd.md](docs/erd.md).
 
 ## Dataset
 
-[Berka dataset](https://sorry.vse.cz/~berka/challenge/pkdd1999/berka.htm) from the PKDD'99 Discovery Challenge: anonymised transactions of a Czech bank, 1993–1998. 8 tables, about 1.06M transactions (`trans`), 4,500 accounts, 682 loans. Entity relationships are in [docs/erd.md](docs/erd.md); domain terms are in [GLOSSARY.md](GLOSSARY.md).
+[Berka dataset](https://sorry.vse.cz/~berka/challenge/pkdd1999/berka.htm) from the PKDD'99 Discovery Challenge: anonymised data of a Czech bank, 1993-1998. 8 tables, 1,056,320 transactions, 4,500 accounts, 682 loans.
 
-Source used here is the Kaggle mirror [`marceloventura/the-berka-dataset`](https://www.kaggle.com/datasets/marceloventura/the-berka-dataset), because the original CTU relational server is unreachable from some networks.
+The CSVs come from the Kaggle mirror [`marceloventura/the-berka-dataset`](https://www.kaggle.com/datasets/marceloventura/the-berka-dataset), because the original CTU relational server is unreachable from some networks.
 
 Citation: Berka, P. (1999). *Workshop notes on Discovery Challenge PKDD'99.*
 
 ## Repository layout
 
 ```
-databricks.yml        Asset Bundle: dev and prod targets, variables
-resources/dbt_job.yml Workflows job running `dbt deps` + `dbt build`
-scripts/              export_berka.py (Kaggle -> CSV), ingest_bronze.py (CSV -> bronze)
-dbt/                  dbt project: models/{staging,intermediate,marts}, macros, tests
-docs/                 ERD and agent docs
-GLOSSARY.md           Domain language (Client, Account, Disposition, ...)
+databricks.yml         Asset Bundle: dev and prod targets, variables
+resources/dbt_job.yml  Workflows job running `dbt deps` + `dbt build`
+scripts/               export_berka.py (Kaggle -> CSV), ingest_bronze.py (CSV -> bronze),
+                       check_conventions.sh (CI guard)
+dbt/                   dbt project: models/{staging,intermediate,marts}, macros, tests
+docs/erd.md            Entity relationships of the bronze tables
+GLOSSARY.md            Domain language
+.github/workflows/     CI: convention check and `dbt parse`
 ```
 
 ## Prerequisites
 
-- Databricks workspace with Unity Catalog and a SQL warehouse
-- [Databricks CLI](https://docs.databricks.com/dev-tools/cli/) authenticated (`databricks auth login`)
-- [uv](https://docs.astral.sh/uv/) and Python 3.12
-- Kaggle access for `kagglehub` (public dataset, no token normally needed)
+- A Databricks workspace with Unity Catalog and a SQL warehouse. The free edition works.
+- Two empty catalogs named `fintech_dev` and `fintech_prod`. The `bronze`, `silver` and `gold` schemas are created on the first run.
+- [Databricks CLI](https://docs.databricks.com/dev-tools/cli/) logged in: `databricks auth login --host <your-workspace-url>`
+- [uv](https://docs.astral.sh/uv/) (it installs the pinned Python 3.12 and all dependencies).
 
 ## Setup
 
 ```bash
+git clone <this repo> && cd berka-banking-lakehouse
 uv sync
 ```
 
-Set your workspace host and warehouse in [databricks.yml](databricks.yml) (`targets.*.workspace.host`, `variables.warehouse_id`). The dbt dev profile in [dbt/profiles.yml](dbt/profiles.yml) uses OAuth browser login, so no secrets are stored. `DATABRICKS_HOST` and `DATABRICKS_HTTP_PATH` override its defaults.
+Point the project at your own workspace by replacing the values below. They are identifiers, not secrets.
+
+| File | What to change |
+|---|---|
+| `databricks.yml` | `variables.warehouse_id` and both `workspace.host` entries |
+| `scripts/ingest_bronze.py` | `DEFAULT_WAREHOUSE_ID` (or pass `--warehouse-id`) |
+| `dbt/profiles.yml` | defaults of `DATABRICKS_HOST` and `DATABRICKS_HTTP_PATH` (or set those environment variables) |
+
+dbt authenticates with OAuth in the browser, so no token is stored anywhere.
 
 ## Run
 
-### 1. Load bronze (one command)
+### 1. Load bronze
 
 ```bash
 uv run python scripts/ingest_bronze.py --catalog fintech_dev
 ```
 
-Downloads the dataset, uploads CSVs to a Volume, creates the 8 bronze tables, and checks row counts against the published dataset. Safe to re-run: files are overwritten and tables are `CREATE OR REPLACE`.
+Downloads the dataset, uploads the CSVs to a Volume, creates the 8 bronze tables and checks the row counts against the published dataset. Safe to re-run.
 
-### 2. Build silver and gold with dbt (dev)
+### 2. Build silver and gold locally (dev)
 
 ```bash
 cd dbt
@@ -78,30 +100,43 @@ uv run dbt deps
 uv run dbt build
 ```
 
-### 3. Deploy and run via the bundle
+This builds every model and runs all tests (data tests and unit tests).
+
+### 3. Browse the docs
 
 ```bash
-databricks bundle validate -t dev
-databricks bundle deploy -t dev
-databricks bundle run berka_dbt -t dev
+uv run dbt docs generate && uv run dbt docs serve
 ```
 
-Use `-t prod` for prod (`fintech_prod`).
+### 4. Run in prod through the bundle
+
+```bash
+uv run python scripts/ingest_bronze.py --catalog fintech_prod
+databricks bundle validate -t prod
+databricks bundle deploy -t prod
+databricks bundle run berka_dbt -t prod
+```
+
+The run executes `dbt build` as a Workflows dbt task against `fintech_prod`. Use `-t dev` for the dev target.
+
+## Quality checks
+
+- **dbt tests**: not-null, unique, accepted values, relationships and date ranges on every model, plus singular tests that reconcile marts with staging (no lost loans, no month gaps, no lost transactions).
+- **dbt unit tests**: `birth_number` decoding, `YYMMDD` parsing, the Bad Loan flag, balance carry-forward, the same-day transaction chain and the incremental window.
+- **CI** (`.github/workflows/ci.yml`): bans wall-clock functions in models and runs `dbt parse`. It needs no credentials.
+- **Lint** (local): `uv run sqlfluff lint dbt/models dbt/tests`
 
 ## Key decisions
 
-- **Bronze ingestion lives outside dbt.** `trans` has about 1M rows, and keeping ingestion out of dbt keeps bronze a replayable copy that models cannot mutate. dbt starts at `source()`.
-- **Original 1993–1998 dates are kept.** No shifting to recent dates.
-- **Databricks Workflows, not Airflow.** Workflows already runs dbt tasks natively. Airflow would need a local host that stops scheduling when the laptop is off.
-- **Kaggle mirror as source.** The CTU server is not reliably reachable.
+- **Bronze ingestion lives outside dbt.** `trans` has over a million rows, and keeping ingestion out of dbt makes bronze a replayable copy that models cannot mutate. dbt starts at `source()`.
+- **Bronze keeps every column as `STRING`.** Typing belongs to silver, so a bad value never breaks ingestion.
+- **Original 1993-1998 dates are kept.** "As of" logic uses fixed dates (`as_of_date`, `last_data_month`), never `current_date()`, so every run gives the same numbers. CI enforces this.
+- **The reported balance is trusted over summed amounts.** The source `balance` drifts slightly from the sum of amounts, and `trans_id` is not chronological within a day, so month-end balance follows the balance chain.
+- **Databricks Workflows, not Airflow.** Workflows already runs dbt tasks natively and needs no extra host.
+- **Kaggle mirror as source.** The original CTU server is not reliably reachable.
 
-## Roadmap
+## Limits
 
-- [x] Scaffold Databricks + dbt project
-- [x] Ingest Berka into bronze
-- [ ] Loan risk slice (`fct_loan`)
-- [ ] Monthly account balance (`fct_account_balance_monthly`)
-- [ ] Incremental `fct_transaction`
-- [ ] Client 360 mart
-- [ ] Prod end-to-end via bundle
-- [ ] dbt docs and model descriptions
+- The incremental `fct_transaction` misses rows dated more than 7 days before its newest loaded date. A reconciliation test catches this, and `dbt run --full-refresh` fixes it.
+- About 1% of account-days contain transactions that cancel out, so their order cannot be recovered. Their month-end balance may be an intermediate value.
+- The job has no schedule. It runs when triggered.

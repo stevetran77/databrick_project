@@ -11,6 +11,11 @@ models:
     columns:
       - name: month_end_balance
         data_tests: [not_null]
+        description: Reported balance after the last Transaction of the month's last active day.
+      - name: account_id
+        description: Account key.
+      - name: month_start
+        description: First day of a month with at least one Transaction.
 
 unit_tests:
   - name: int_month_end_uses_balance_chain_not_transaction_id

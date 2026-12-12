@@ -6,10 +6,12 @@ models:
     columns:
       - name: loan_id
         data_tests: [not_null, unique]
+        description: Loan key.
       - name: account_id
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('stg_berka__account'), field: account_id}}
+        description: Account the Loan was granted to.
       - name: loan_date
         description: Berka covers 1993-1998; a date outside means the YYMMDD century was misparsed.
         data_tests:
@@ -17,28 +19,51 @@ models:
           - dbt_utils.accepted_range:
               arguments: {min_value: "'1993-01-01'", max_value: "'1998-12-31'"}
       - name: loan_status_raw
-        data_tests: [{accepted_values: {arguments: {values: ['A', 'B', 'C', 'D']}}}]
+        data_tests: [accepted_values: {arguments: {values: ['A', 'B', 'C', 'D']}}]
+        description: 'Loan Status as in the source: A, B, C or D.'
       - name: loan_status
         data_tests: [not_null]
+        description: English label of the Loan Status.
+      - name: amount
+        description: Loan amount.
+      - name: duration_months
+        description: Contract length in months.
+      - name: monthly_payment
+        description: Monthly payment.
   - name: stg_berka__account
     description: Accounts. Statement Frequency translated from Czech, original in `statement_frequency_raw`.
     columns:
       - name: account_id
         data_tests: [not_null, unique]
+        description: Account key.
       - name: opened_date
         data_tests:
           - not_null
           - dbt_utils.accepted_range:
               arguments: {min_value: "'1993-01-01'", max_value: "'1998-12-31'"}
+        description: Date the Account was opened.
       - name: statement_frequency
         data_tests: [not_null]
+        description: 'English Statement Frequency: monthly, weekly or after_transaction.'
+      - name: district_id
+        description: District of the Account's branch.
+      - name: statement_frequency_raw
+        description: Czech source code of the Statement Frequency.
   - name: stg_berka__disposition
     description: Links between a Client and an Account with the Client's role (Owner or Disponent).
     columns:
       - name: disposition_id
         data_tests: [not_null, unique]
+        description: Disposition key.
       - name: disposition_role
         data_tests: [not_null]
+        description: Owner holds the Account; Disponent may only operate it.
+      - name: client_id
+        description: The Client.
+      - name: account_id
+        description: The Account.
+      - name: disposition_role_raw
+        description: 'Source role: OWNER or DISPONENT.'
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments: {combination_of_columns: [account_id, disposition_role]}
@@ -48,63 +73,129 @@ models:
     columns:
       - name: client_id
         data_tests: [not_null, unique]
+        description: Client key.
       - name: gender
-        data_tests: [{accepted_values: {arguments: {values: ['male', 'female']}}}]
+        data_tests: [accepted_values: {arguments: {values: ['male', 'female']}}]
+        description: Gender decoded from birth_number.
       - name: birth_date
         data_tests:
           - not_null
           - dbt_utils.accepted_range:
               arguments: {min_value: "'1900-01-01'", max_value: "'1998-12-31'"}
+        description: Birth date decoded from birth_number (19YY).
+      - name: district_id
+        description: District where the Client lives.
+      - name: birth_number_raw
+        description: Source YYMMDD; 50 is added to the month for women.
   - name: stg_berka__district
     description: Districts with English column names. `?` values in the source become NULL.
     columns:
       - name: district_id
         data_tests: [not_null, unique]
+        description: District key.
+      - name: district_name
+        description: District name.
+      - name: region
+        description: Region of the District.
+      - name: inhabitants
+        description: Number of inhabitants.
+      - name: urban_inhabitants_ratio
+        description: Share of urban inhabitants, in percent.
+      - name: average_salary
+        description: Average salary.
+      - name: unemployment_rate_1995
+        description: Unemployment rate in 1995; NULL where the source has '?'.
+      - name: unemployment_rate_1996
+        description: Unemployment rate in 1996.
+      - name: entrepreneurs_per_1000
+        description: Entrepreneurs per 1000 inhabitants.
+      - name: crimes_1995
+        description: Crimes committed in 1995; NULL where the source has '?'.
+      - name: crimes_1996
+        description: Crimes committed in 1996.
   - name: stg_berka__transaction
     description: Transactions (Credit or Debit) with English type, operation and payment purpose. Originals kept as `_raw`.
     columns:
       - name: transaction_id
         data_tests: [not_null, unique]
+        description: Transaction key.
       - name: account_id
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('stg_berka__account'), field: account_id}}
+        description: Account the Transaction belongs to.
       - name: transaction_date
         data_tests:
           - not_null
           - dbt_utils.accepted_range:
               arguments: {min_value: "'1993-01-01'", max_value: "'1998-12-31'"}
+        description: Date of the Transaction (1993-1998).
       - name: transaction_type
-        data_tests: [not_null, {accepted_values: {arguments: {values: ['credit', 'debit']}}}]
+        data_tests: [not_null, accepted_values: {arguments: {values: ['credit', 'debit']}}]
+        description: credit or debit.
       - name: amount
         data_tests: [not_null]
+        description: Absolute amount.
+      - name: operation_raw
+        description: Czech source code of the operation.
+      - name: operation_type
+        description: English operation.
+      - name: transaction_type_raw
+        description: 'Czech source code: PRIJEM credit, VYDAJ debit, VYBER cash withdrawal.'
+      - name: k_symbol_raw
+        description: Czech source code of the payment purpose.
+      - name: payment_purpose
+        description: English payment purpose; NULL when blank.
+      - name: balance_after
+        description: Balance after the Transaction, as reported by the source.
+      - name: partner_bank
+        description: Partner bank of a transfer.
+      - name: partner_account
+        description: Partner account of a transfer.
   - name: stg_berka__card
     description: Cards (junior, classic, gold) issued on a Disposition. Original type kept as `card_type_raw`.
     columns:
       - name: card_id
         data_tests: [not_null, unique]
+        description: Card key.
       - name: disposition_id
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('stg_berka__disposition'), field: disposition_id}}
+        description: Disposition the Card was issued on.
       - name: card_type
-        data_tests: [not_null, {accepted_values: {arguments: {values: ['junior', 'classic', 'gold']}}}]
+        data_tests: [not_null, accepted_values: {arguments: {values: ['junior', 'classic', 'gold']}}]
+        description: 'Card type: junior, classic or gold.'
       - name: issued_date
         data_tests:
           - not_null
           - dbt_utils.accepted_range:
               arguments: {min_value: "'1993-01-01'", max_value: "'1998-12-31'"}
+        description: Date the Card was issued.
+      - name: card_type_raw
+        description: Source card type.
   - name: stg_berka__permanent_order
     description: Permanent Orders with English payment purpose. Original code kept as `k_symbol_raw`.
     columns:
       - name: order_id
         data_tests: [not_null, unique]
+        description: Permanent Order key.
       - name: account_id
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('stg_berka__account'), field: account_id}}
+        description: Account the order is sent from.
       - name: amount
         data_tests: [not_null]
+        description: Amount sent each time.
+      - name: k_symbol_raw
+        description: Czech source code of the payment purpose.
+      - name: payment_purpose
+        description: English payment purpose.
+      - name: partner_bank
+        description: Recipient's bank.
+      - name: partner_account
+        description: Recipient's account.
 
 unit_tests:
   - name: stg_client_decodes_male_birth_number

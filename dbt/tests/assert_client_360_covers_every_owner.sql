@@ -1,6 +1,8 @@
 -- Every Owner Client must appear in client_360, and nobody else.
 with owners as (
-    select distinct client_id from {{ ref('stg_berka__disposition') }} where disposition_role = 'owner'
+    select distinct client_id
+    from {{ ref('stg_berka__disposition') }}
+    where disposition_role = 'owner'
 )
 select coalesce(owners.client_id, mart.client_id) as client_id
 from owners
