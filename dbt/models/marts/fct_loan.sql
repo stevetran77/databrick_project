@@ -1,5 +1,5 @@
 -- One row per Loan, enriched with its owning Customer (Owner disposition only).
--- Age is measured at the loan date, never current_date() (ADR 0002).
+-- Age is measured at the loan date, never current_date().
 with owner as (
     select
         account_id,

@@ -30,3 +30,7 @@ docs/adr/
 
 # Interview prep notes (kept local, not published)
 docs/interview-questions*.md
+
+# Local MCP config (contains auth helper, never publish)
+.mcp.json
+scripts/databricks_mcp_headers.sh

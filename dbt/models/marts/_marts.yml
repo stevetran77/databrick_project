@@ -112,7 +112,7 @@ models:
   - name: client_360
     description: >
       One row per Customer (a Client who Owns at least one Account); Disponent-only Clients are excluded.
-      Age is at the fixed as-of date 1999-01-01 (ADR 0002). Counts and totals cover the Accounts the
+      Age is at the fixed as-of date 1999-01-01. Counts and totals cover the Accounts the
       Customer owns; `card_count` covers Cards on any of the Client's Dispositions.
     columns:
       - name: client_id
@@ -128,7 +128,7 @@ models:
         data_tests:
           - not_null
           - dbt_utils.accepted_range: {arguments: {min_value: 0, max_value: 110}}
-        description: Age in whole years at the fixed as-of date (ADR 0002), never the wall clock.
+        description: Age in whole years at the fixed as-of date, never the wall clock.
       - name: account_count
         data_tests:
           - not_null

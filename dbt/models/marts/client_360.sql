@@ -1,5 +1,5 @@
 -- One row per Customer (a Client who Owns at least one Account); Disponent-only Clients are excluded.
--- Age is measured at the fixed as-of date (ADR 0002), never the wall clock.
+-- Age is measured at the fixed as-of date, never the wall clock.
 with owned_accounts as (
     select
         client_id,

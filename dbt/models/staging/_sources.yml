@@ -1,6 +1,6 @@
 version: 2
 
-# Bronze is loaded outside dbt (scripts/ingest_bronze.py, ADR 0001).
+# Bronze is loaded outside dbt (scripts/ingest_bronze.py).
 # No `database:` set: sources resolve in the target catalog (fintech_dev / fintech_prod).
 # All bronze columns are raw STRINGs.
 sources:

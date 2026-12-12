@@ -2,7 +2,7 @@
 -- Months without a Transaction carry the previous month-end balance forward.
 -- Assumes every Account has a Transaction in its open month (true for Berka): the not_null test on
 -- month_end_balance fails loudly if a leading month has nothing to carry.
--- The end month is fixed (ADR 0002), never derived from the wall clock.
+-- The end month is fixed, never derived from the wall clock.
 with account_months as (
     select
         account_id,
