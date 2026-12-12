@@ -20,6 +20,7 @@ berka:
       auth_type: oauth
       client_id: "{{ env_var('DATABRICKS_CLIENT_ID', 'unset') }}"
       client_secret: "{{ env_var('DATABRICKS_CLIENT_SECRET', 'unset') }}"
+      oauth_scopes: [sql]
       catalog: fintech_dev
       schema: silver
       threads: 4
