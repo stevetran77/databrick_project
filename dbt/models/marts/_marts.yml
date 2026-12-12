@@ -1,0 +1,52 @@
+version: 2
+
+models:
+  - name: fct_loan
+    description: >
+      One row per Loan. Flags follow GLOSSARY.md: Bad Loan (status B, D), Good Loan (A, C),
+      Finished Loan (A, B). Default Rate = Bad Finished Loans / Finished Loans.
+      Only the account Owner counts as the Customer; Disponents are excluded.
+    columns:
+      - name: loan_id
+        data_tests: [not_null, unique]
+      - name: client_id
+        description: The Owner of the loan's Account.
+        data_tests: [not_null]
+      - name: is_bad_loan
+        data_tests: [not_null]
+      - name: client_age_at_loan
+        description: Customer age in whole years at the loan date, never current_date().
+        data_tests: [not_null]
+      - name: client_gender
+        data_tests: [{accepted_values: {arguments: {values: ['male', 'female']}}}]
+
+unit_tests:
+  - name: fct_loan_bad_loan_flags
+    model: fct_loan
+    given:
+      - input: ref('stg_berka__loan')
+        rows:
+          - {loan_id: 1, account_id: 1, loan_date: 1996-01-01, loan_status_raw: A}
+          - {loan_id: 2, account_id: 1, loan_date: 1996-01-01, loan_status_raw: B}
+          - {loan_id: 3, account_id: 1, loan_date: 1996-01-01, loan_status_raw: C}
+          - {loan_id: 4, account_id: 1, loan_date: 1996-01-01, loan_status_raw: D}
+      - input: ref('stg_berka__account')
+        rows:
+          - {account_id: 1, district_id: 1}
+      - input: ref('stg_berka__disposition')
+        rows:
+          - {disposition_id: 1, client_id: 10, account_id: 1, disposition_role: owner}
+          - {disposition_id: 2, client_id: 11, account_id: 1, disposition_role: disponent}
+      - input: ref('stg_berka__client')
+        rows:
+          - {client_id: 10, gender: female, birth_date: 1960-06-15}
+          - {client_id: 11, gender: male, birth_date: 1930-01-01}
+      - input: ref('stg_berka__district')
+        rows:
+          - {district_id: 1, district_name: Praha, region: Prague}
+    expect:
+      rows:
+        - {loan_id: 1, client_id: 10, is_bad_loan: false, is_good_loan: true, is_finished_loan: true, client_age_at_loan: 35, client_gender: female}
+        - {loan_id: 2, client_id: 10, is_bad_loan: true, is_good_loan: false, is_finished_loan: true, client_age_at_loan: 35, client_gender: female}
+        - {loan_id: 3, client_id: 10, is_bad_loan: false, is_good_loan: true, is_finished_loan: false, client_age_at_loan: 35, client_gender: female}
+        - {loan_id: 4, client_id: 10, is_bad_loan: true, is_good_loan: false, is_finished_loan: false, client_age_at_loan: 35, client_gender: female}

@@ -1,0 +1,103 @@
+version: 2
+
+models:
+  - name: stg_berka__loan
+    description: Loans, typed, with loan status translated. Original code kept as `loan_status_raw`.
+    columns:
+      - name: loan_id
+        data_tests: [not_null, unique]
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_berka__account'), field: account_id}}
+      - name: loan_status_raw
+        data_tests: [{accepted_values: {arguments: {values: ['A', 'B', 'C', 'D']}}}]
+      - name: loan_status
+        data_tests: [not_null]
+  - name: stg_berka__account
+    description: Accounts. Statement Frequency translated from Czech, original in `statement_frequency_raw`.
+    columns:
+      - name: account_id
+        data_tests: [not_null, unique]
+      - name: statement_frequency
+        data_tests: [not_null]
+  - name: stg_berka__disposition
+    description: Links between a Client and an Account with the Client's role (Owner or Disponent).
+    columns:
+      - name: disposition_id
+        data_tests: [not_null, unique]
+      - name: disposition_role
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [account_id, disposition_role]}
+          config: {where: "disposition_role = 'owner'"}
+  - name: stg_berka__client
+    description: Clients with gender and birth date decoded from `birth_number_raw`.
+    columns:
+      - name: client_id
+        data_tests: [not_null, unique]
+      - name: gender
+        data_tests: [{accepted_values: {arguments: {values: ['male', 'female']}}}]
+      - name: birth_date
+        data_tests: [not_null]
+  - name: stg_berka__district
+    description: Districts with English column names. `?` values in the source become NULL.
+    columns:
+      - name: district_id
+        data_tests: [not_null, unique]
+
+unit_tests:
+  - name: stg_client_decodes_male_birth_number
+    model: stg_berka__client
+    given:
+      - input: source('bronze', 'client')
+        rows:
+          - {client_id: '1', district_id: '1', birth_number: '700213'}
+    expect:
+      rows:
+        - {client_id: 1, gender: male, birth_date: 1970-02-13}
+  - name: stg_client_decodes_female_birth_number
+    description: "Month has 50 added for women: 715213 is month 52, so February."
+    model: stg_berka__client
+    given:
+      - input: source('bronze', 'client')
+        rows:
+          - {client_id: '2', district_id: '1', birth_number: '715213'}
+    expect:
+      rows:
+        - {client_id: 2, gender: female, birth_date: 1971-02-13}
+  - name: stg_client_month_boundary
+    description: "Boundaries: month 01 and 12 are male, month 51 and 62 are female."
+    model: stg_berka__client
+    given:
+      - input: source('bronze', 'client')
+        rows:
+          - {client_id: '3', district_id: '1', birth_number: '500101'}
+          - {client_id: '4', district_id: '1', birth_number: '501231'}
+          - {client_id: '5', district_id: '1', birth_number: '505101'}
+          - {client_id: '6', district_id: '1', birth_number: '506231'}
+    expect:
+      rows:
+        - {client_id: 3, gender: male, birth_date: 1950-01-01}
+        - {client_id: 4, gender: male, birth_date: 1950-12-31}
+        - {client_id: 5, gender: female, birth_date: 1950-01-01}
+        - {client_id: 6, gender: female, birth_date: 1950-12-31}
+  - name: stg_loan_parses_yymmdd_in_1990s
+    model: stg_berka__loan
+    given:
+      - input: source('bronze', 'loan')
+        rows:
+          - {loan_id: '1', account_id: '1', date: '930705', amount: '1000', duration: '12', payments: '83.00', status: 'B'}
+    expect:
+      rows:
+        - {loan_id: 1, loan_date: 1993-07-05, loan_status_raw: B, loan_status: finished_unpaid}
+  - name: stg_account_parses_yymmdd_in_1990s
+    model: stg_berka__account
+    given:
+      - input: source('bronze', 'account')
+        rows:
+          - {account_id: '1', district_id: '1', frequency: 'POPLATEK MESICNE', date: '961231'}
+    expect:
+      rows:
+        - {account_id: 1, opened_date: 1996-12-31, statement_frequency: monthly}
