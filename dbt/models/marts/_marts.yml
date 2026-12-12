@@ -65,6 +65,41 @@ models:
       - name: signed_amount
         data_tests: [not_null]
 
+  - name: client_360
+    description: >
+      One row per Customer (a Client who Owns at least one Account); Disponent-only Clients are excluded.
+      Age is at the fixed as-of date 1999-01-01 (ADR 0002). Counts and totals cover the Accounts the
+      Customer owns; `card_count` covers Cards on any of the Client's Dispositions.
+    columns:
+      - name: client_id
+        data_tests:
+          - not_null
+          - unique
+          - relationships: {arguments: {to: ref('stg_berka__client'), field: client_id}}
+      - name: gender
+        data_tests: [{accepted_values: {arguments: {values: ['male', 'female']}}}]
+      - name: age
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range: {arguments: {min_value: 0, max_value: 110}}
+      - name: account_count
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range: {arguments: {min_value: 1}}
+      - name: card_count
+        data_tests: [not_null]
+      - name: loan_count
+        data_tests: [not_null]
+      - name: has_bad_loan
+        data_tests: [not_null]
+      - name: permanent_order_count
+        data_tests: [not_null]
+      - name: permanent_order_total_amount
+        data_tests: [not_null]
+      - name: latest_balance
+        description: Sum of the month-end balance of the owned Accounts in the last data month (1998-12).
+        data_tests: [not_null]
+
 unit_tests:
   - name: fct_loan_bad_loan_flags
     model: fct_loan
@@ -146,3 +181,47 @@ unit_tests:
       rows:
         - {transaction_id: 2, signed_amount: -4.00}
         - {transaction_id: 3, signed_amount: 1.50}
+  - name: client_360_one_row_per_customer_with_rollups
+    description: >
+      Client 10 owns accounts 1 and 2 (card, loans incl. a bad one, orders, balances); client 11 is only a
+      Disponent and must not appear; client 12 owns a bare account with no card, loan or order.
+    model: client_360
+    overrides:
+      vars: {last_data_month: "1998-12-01", as_of_date: "1999-01-01"}
+    given:
+      - input: ref('stg_berka__client')
+        rows:
+          - {client_id: 10, district_id: 1, gender: female, birth_date: 1960-06-15}
+          - {client_id: 11, district_id: 1, gender: male, birth_date: 1930-01-01}
+          - {client_id: 12, district_id: 1, gender: male, birth_date: 1940-01-01}
+      - input: ref('stg_berka__district')
+        rows:
+          - {district_id: 1, district_name: Praha, region: Prague}
+      - input: ref('stg_berka__disposition')
+        rows:
+          - {disposition_id: 1, client_id: 10, account_id: 1, disposition_role: owner}
+          - {disposition_id: 2, client_id: 10, account_id: 2, disposition_role: owner}
+          - {disposition_id: 3, client_id: 11, account_id: 1, disposition_role: disponent}
+          - {disposition_id: 4, client_id: 12, account_id: 3, disposition_role: owner}
+      - input: ref('stg_berka__card')
+        rows:
+          - {card_id: 1, disposition_id: 1, card_type: gold}
+          - {card_id: 2, disposition_id: 3, card_type: junior}
+      - input: ref('fct_loan')
+        rows:
+          - {loan_id: 1, client_id: 10, is_bad_loan: false}
+          - {loan_id: 2, client_id: 10, is_bad_loan: true}
+      - input: ref('stg_berka__permanent_order')
+        rows:
+          - {order_id: 1, account_id: 1, amount: 100.00}
+          - {order_id: 2, account_id: 2, amount: 50.50}
+      - input: ref('fct_account_balance_monthly')
+        rows:
+          - {account_id: 1, month_start: 1998-11-01, month_end_balance: 999.00}
+          - {account_id: 1, month_start: 1998-12-01, month_end_balance: 1000.00}
+          - {account_id: 2, month_start: 1998-12-01, month_end_balance: 200.00}
+          - {account_id: 3, month_start: 1998-12-01, month_end_balance: 5.00}
+    expect:
+      rows:
+        - {client_id: 10, gender: female, age: 38, district_name: Praha, account_count: 2, card_count: 1, loan_count: 2, has_bad_loan: true, permanent_order_count: 2, permanent_order_total_amount: 150.50, latest_balance: 1200.00}
+        - {client_id: 12, gender: male, age: 59, district_name: Praha, account_count: 1, card_count: 0, loan_count: 0, has_bad_loan: false, permanent_order_count: 0, permanent_order_total_amount: 0, latest_balance: 5.00}
