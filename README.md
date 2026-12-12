@@ -33,7 +33,7 @@ Domain terms (Client, Customer, Disposition, Owner, Disponent, Bad Loan...) are 
 
 ## Dataset
 
-[Berka dataset](https://sorry.vse.cz/~berka/challenge/pkdd1999/berka.htm) from the PKDD'99 Discovery Challenge: anonymised data of a Czech bank, 1993-1998. 8 tables, 1,056,320 transactions, 4,500 accounts, 682 loans.
+[Berka dataset](https://web.archive.org/web/20240718205334/https://sorry.vse.cz/~berka/challenge/pkdd1999/berka.htm) from the PKDD'99 Discovery Challenge: anonymised data of a Czech bank, 1993-1998. 8 tables, 1,056,320 transactions, 4,500 accounts, 682 loans.
 
 The CSVs come from the Kaggle mirror [`marceloventura/the-berka-dataset`](https://www.kaggle.com/datasets/marceloventura/the-berka-dataset), because the original CTU relational server is unreachable from some networks.
 
