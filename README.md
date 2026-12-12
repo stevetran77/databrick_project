@@ -63,7 +63,7 @@ GLOSSARY.md            Domain language
 ## Setup
 
 ```bash
-git clone <this repo> && cd berka-banking-lakehouse
+git clone https://github.com/stevetran77/databrick_project.git && cd databrick_project
 uv sync
 ```
 
@@ -135,3 +135,7 @@ The run executes `dbt build` as a Workflows dbt task against `fintech_prod`. Use
 - The incremental `fct_transaction` misses rows dated more than 7 days before its newest loaded date. A reconciliation test catches this, and `dbt run --full-refresh` fixes it.
 - About 1% of account-days contain transactions that cancel out, so their order cannot be recovered. Their month-end balance may be an intermediate value.
 - The job has no schedule. It runs when triggered.
+
+## License
+
+The code is under the [MIT License](LICENSE). It does not cover the Berka dataset, which is not redistributed here. The Kaggle mirror lists the dataset as CC0: Public Domain.
