@@ -70,7 +70,7 @@ erDiagram
         int trans_id PK
         int account_id FK
         string date "YYMMDD"
-        string type "PRIJEM credit, VYDAJ debit"
+        string type "PRIJEM credit; VYDAJ, VYBER debit"
         string operation
         decimal amount
         decimal balance
@@ -88,5 +88,6 @@ erDiagram
 | disposition to card | 0 or 1 card per disposition | all 892 cards sit on `OWNER` dispositions |
 | account to loan | 0 or 1 loan per account | 682 loans, no account repeats |
 | `order.account_to`, `trans.account` | partner account at another bank, not a foreign key | |
+| `district.A12`, `district.A15` | numeric, but may hold `'?'` | `'?'` in 1 district; staging casts it to NULL |
 
 `district.A5_A8`, `A12_A13` and `A15_A16` each stand for several raw columns, grouped to keep the diagram readable.
