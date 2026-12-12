@@ -6,17 +6,11 @@ It takes about 1.06M raw transactions through a medallion pipeline (bronze, silv
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    K[Kaggle mirror<br/>Berka CSVs] -->|export_berka.py| R[data/raw<br/>8 CSV files]
-    R -->|ingest_bronze.py<br/>Databricks CLI| V[(UC Volume)]
-    V -->|read_files| B[bronze<br/>8 tables, all STRING]
-    B -->|dbt source| S[silver<br/>staging views]
-    S --> G[gold<br/>4 marts]
-    W[Databricks Workflows<br/>dbt task] -.runs.-> S
-    W -.runs.-> G
-    AB[Asset Bundle<br/>dev / prod] -.deploys.-> W
-```
+![Medallion layers: Kaggle CSVs land in a Volume, become bronze tables, silver staging views and four gold marts](docs/img/medallion.png)
+
+How the code gets there: dbt is built locally against `fintech_dev`, checked by GitHub Actions on every push, and deployed to `fintech_prod` as a Workflows job through an Asset Bundle.
+
+![Delivery architecture: developer, GitHub with Actions, Asset Bundle, Workflows job, and the dev and prod catalogs](docs/img/architecture.png)
 
 | Layer | Schema | Built by | What it holds |
 |---|---|---|---|
@@ -54,6 +48,7 @@ scripts/               export_berka.py (Kaggle -> CSV), ingest_bronze.py (CSV ->
                        check_conventions.sh (CI guard)
 dbt/                   dbt project: models/{staging,intermediate,marts}, macros, tests
 docs/erd.md            Entity relationships of the bronze tables
+docs/diagrams/         HTML source of the diagrams (PNG exports in docs/img/)
 GLOSSARY.md            Domain language
 .github/workflows/     CI: convention check and `dbt parse`
 ```
