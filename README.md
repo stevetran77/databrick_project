@@ -118,6 +118,7 @@ The run executes `dbt build` as a Workflows dbt task against `fintech_prod`. Use
 
 - **dbt tests**: not-null, unique, accepted values, relationships and date ranges on every model, plus singular tests that reconcile marts with staging (no lost loans, no month gaps, no lost transactions).
 - **dbt unit tests**: `birth_number` decoding, `YYMMDD` parsing, the Bad Loan flag, balance carry-forward, the same-day transaction chain and the incremental window.
+- **Incremental merge tests** (local, dev only): `uv run python scripts/test_incremental.py` checks that a rerun changes nothing and that a late correction replaces the stale row. It full-refreshes `fintech_dev.gold.fct_transaction` first.
 - **CI** (`.github/workflows/ci.yml`): bans wall-clock functions in models and runs `dbt parse`. It needs no credentials.
 - **Lint** (local): `uv run sqlfluff lint dbt/models dbt/tests`
 
